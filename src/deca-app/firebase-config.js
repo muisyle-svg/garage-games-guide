@@ -4,12 +4,12 @@
 // (firebase/firestore.rules) decide who can save.
 // Leave apiKey empty to try the pages without Firebase: everything is then kept in this browser only.
 export const firebaseConfig = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: '',
+  apiKey: 'AIzaSyDQW6qjKO3Xqly1UwD4yZL27lrNU-wqAr8',
+  authDomain: 'ggdecathlon.firebaseapp.com',
+  projectId: 'ggdecathlon',
+  storageBucket: 'ggdecathlon.firebasestorage.app',
+  messagingSenderId: '345644522798',
+  appId: '1:345644522798:web:62f47224ca4cfe77f7aebf',
 };
 
 // The one Firebase sign-in the scorekeeper uses (Authentication → Users → Add user, with the
