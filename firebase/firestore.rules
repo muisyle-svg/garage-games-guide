@@ -1,0 +1,29 @@
+rules_version = '2';
+// Firestore rules for the DECA³THLON sign-ups, scorekeeper and standings on garagegames.org.
+// Paste this into Firebase console → Firestore Database → Rules, and Publish.
+// The scorekeeper signs in as one Firebase user (keeperEmail in src/deca-app/firebase-config.js);
+// change the address below if you change it there.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isKeeper() {
+      return request.auth != null && request.auth.token.email == 'scorekeeper@garagegames.org';
+    }
+
+    // One document per edition (deca/deca-2027): players, running order, points, scores.
+    // Anyone can read it (the public Standings page); only the scorekeeper can change it.
+    match /deca/{edition} {
+      allow read: if true;
+      allow write: if isKeeper();
+
+      // Sign-ups: anyone can add one; only the scorekeeper can read, change or delete them.
+      match /signups/{id} {
+        allow create: if request.resource.data.keys().hasOnly(['name', 'contact', 'note', 'createdAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+          && request.resource.data.contact is string && request.resource.data.contact.size() > 0 && request.resource.data.contact.size() <= 100
+          && request.resource.data.note is string && request.resource.data.note.size() <= 500
+          && request.resource.data.createdAt == request.time;
+        allow read, update, delete: if isKeeper();
+      }
+    }
+  }
+}

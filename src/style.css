@@ -470,3 +470,6 @@ h2 { font-size: 1.35rem; font-weight: 800; }
   box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); text-shadow: none;
   font: 800 1.1rem var(--font-display); text-transform: uppercase; letter-spacing: .14em;
 }
+.landing-cta { margin: 26px 0 0; }
+.landing-cta .button { font-size: 1.1rem; padding: 12px 30px; text-shadow: none; background: var(--text); color: var(--bg); }
+.empty-note { color: var(--muted); }

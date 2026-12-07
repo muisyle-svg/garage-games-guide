@@ -34,7 +34,30 @@ Each year is published at its own address: `/2026/`, `/2026/guidelines/`, `/2026
 
 A folder named `<series>-<year>` is an edition of another series, for example `content/years/deca-2027/` for the DECA³THLON 2027. It's published at `/deca-2027/` (and `/deca/` goes to the newest DECA³THLON), appears in the edition picker under the name set by `edition:` in its `site.md`, and borrows images from earlier editions of its own series first, then from the main Garage Games years. It never becomes the "current year": addresses without a year, the live scores and the survey stay with the main series.
 
-While its `site.md` has `coming_soon: true`, the edition is only a landing page: `landing_title`, `landing_subtitle`, the `landing_lines` list and `landing_badge` (default "Coming Soon"), with no menu tabs. Remove `coming_soon` when its events and How it works page are ready.
+While its `site.md` has `coming_soon: true`, its home page is the landing page: `landing_title`, `landing_subtitle`, the `landing_lines` list and `landing_badge` (default "Coming Soon"). Its other pages are still built so they can be checked at their addresses, but the menu only shows Sign up. Remove `coming_soon` to switch to the usual home page with the game cards and the full menu (How it works, Games, Standings, Sign up).
+
+#### DECA³THLON pages
+
+`scoring: placement` in `site.md` gives the edition:
+
+- **Games**: one file per game in `events/` like any event, with `tries: 10` and `better: high` (highest total wins) or `better: low` (lowest, for times) shown as badges. The scorekeeper uses these files' titles, order and `better`; scores are kept by file name, so rename a game by changing its `title`, not its file name.
+- **Standings** (`/deca-2027/scoreboard/`): live overall standings, a place grid per game, results per game and the next game's running order.
+- **Sign up** (`/deca-2027/signup/`, with `signup: true`): name, email or phone and a note. Only the scorekeeper can read sign-ups.
+- **Scorekeeper** (`/deca-2027/scorekeeper/`, linked at the bottom of every page): opens with the scorekeeper password. Scores (in running order, saved as you go, works offline), Standings, Setup (players, random running order draw, points per place) and Sign-ups (add a sign-up as a player).
+
+Scoring rules are in `src/deca-app/scoring.js` (tested by `npm test`): only placement counts, ties share the points of the places they cover, overall ties go to most wins, then most 2nd places, and so on. Running order: game 1 is drawn at random, then everyone moves up one spot per game.
+
+The data lives in Firebase (free Spark plan): `src/deca-app/firebase-config.js` holds the project's config and `firebase/firestore.rules` the access rules. Until the config is filled in, the pages run in preview mode and keep everything in the browser.
+
+Setting up Firebase (once):
+
+1. Go to https://console.firebase.google.com, **Create a project** (e.g. "garage-games"), turn Google Analytics off, **Create project**.
+2. **Build → Firestore Database → Create database**, pick a location near you, **Start in production mode**, **Create**.
+3. In Firestore, **Rules**: replace everything with `firebase/firestore.rules`, **Publish**.
+4. **Build → Authentication → Get started → Email/Password → Enable → Save**.
+5. **Authentication → Users → Add user**: email `scorekeeper@garagegames.org` (it doesn't need to be a real mailbox), and the scorekeeper password you want.
+6. **Authentication → Settings → Authorized domains → Add domain**: `garagegames.org`.
+7. **Project settings** (gear icon) **→ Your apps → Web (`</>`)**, nickname "guide", **Register app**, and copy the `firebaseConfig` values into `src/deca-app/firebase-config.js`.
 
 ## Reusing last year's content
 
