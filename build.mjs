@@ -3,7 +3,8 @@
 // year (/, /guidelines/, /scoreboard/, /events/<slug>/) send visitors to the current year.
 // Usage: node build.mjs [--explicit-index] [--live-year]
 //   --explicit-index  link to ".../index.html" instead of ".../" (for hosts without directory indexes)
-//   --live-year       print the year that gets the scorekeeper's live scores, and stop
+//   --live-year       print the year that gets the scorekeeper's live scores (the newest Garage Games
+//                     year up to the current edition), and stop
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -743,7 +744,12 @@ function surveyOf(year, site) {
 
 async function main() {
   const current = await loadSettings();
-  if (process.argv.includes('--live-year')) { console.log(current); return; }
+  // The Windows scorekeeper's live scores belong to the main Garage Games series: the current
+  // edition if it's a Garage Games year, else the newest Garage Games year up to it.
+  if (process.argv.includes('--live-year')) {
+    console.log(editionSeries(current) ? ALL_YEARS.filter(y => !editionSeries(y) && editionYear(y) <= editionYear(current)).pop() ?? current : current);
+    return;
+  }
 
   await fs.rm(OUT, { recursive: true, force: true });
   await fs.mkdir(OUT, { recursive: true });
@@ -798,18 +804,23 @@ async function main() {
 
   // Addresses without a year go to the current year, so old links, bookmarks and QR codes keep
   // working. An event the current year doesn't have goes to the newest year that had it.
+  // While the current edition is "coming soon", its other pages are previews: /guidelines/ and
+  // /scoreboard/ keep going to the newest edition that's open.
+  const open = byYear.get(current).comingSoon
+    ? ([...years].sort(newestFirst).find(Y => !Y.comingSoon && !Y.hidden && Y.num <= byYear.get(current).num)?.year ?? current) : current;
   const redirects = new Map([
     ['index.html', `${current}/`],
-    ['guidelines/index.html', `${current}/guidelines/`],
-    ['rules/index.html', `${current}/guidelines/`],   // the old name of How it works
-    ['scoreboard/index.html', `${current}/scoreboard/`],
+    ['guidelines/index.html', `${open}/guidelines/`],
+    ['rules/index.html', `${open}/guidelines/`],   // the old name of How it works
+    ['scoreboard/index.html', `${open}/scoreboard/`],
   ]);
-  // /survey/ goes to the newest survey up to the current year.
+  // /survey/ goes to the newest survey up to the current edition (of any series). An event the
+  // current edition doesn't have goes to the newest edition that had it.
   const cur = byYear.get(current);
-  const main = years.filter(Y => Y.series === cur.series && Y.num <= cur.num && !(Y.hidden && Y.year !== current));
-  const surveyed = main.filter(Y => Y.survey).pop();
+  const upToNow = years.filter(Y => Y.num <= cur.num && !(Y.hidden && Y.year !== current)).sort(newestFirst).reverse();
+  const surveyed = upToNow.filter(Y => Y.survey).pop();
   if (surveyed) redirects.set('survey/index.html', `${surveyed.year}/survey/`);
-  for (const Y of [cur, ...[...main].reverse()]) {
+  for (const Y of [cur, ...[...upToNow].reverse()]) {
     for (const e of Y.events) {
       const rel = `events/${e.slug}/index.html`;
       if (!redirects.has(rel)) redirects.set(rel, `${Y.year}/events/${e.slug}/`);
