@@ -68,3 +68,15 @@ export function pointsTable(comp) {
   const cells = Array.from({ length: n }, (_, i) => `<tr><th scope="row">${ordinal(i + 1)}</th><td>${formatPoints(pointsFor(comp.points, i + 1))}</td></tr>`).join('');
   return `<table class="deca-table points-table"><thead><tr><th scope="col">Place</th><th scope="col">Points</th></tr></thead><tbody>${cells}</tbody></table>`;
 }
+
+// The public sign-up list: the first `spots` sign-ups, then the waitlist. A ✓ marks players the
+// scorekeeper has confirmed.
+export function entrantsList(list, spots = 10) {
+  if (!list.length) return '<p class="deca-empty">No sign-ups yet. Be the first!</p>';
+  const item = (e, i) => `<li${e.confirmed ? ' class="confirmed"' : ''}><span class="num">${i + 1}</span><span class="who">${esc(e.name)}</span>${e.confirmed ? '<span class="ok" title="Confirmed">✓</span>' : ''}</li>`;
+  const main = list.slice(0, spots), wait = list.slice(spots);
+  const left = spots - main.length;
+  return `<p class="entrants-count">${main.length} of ${spots} spots taken${left ? ` · ${left} left` : ' · join the waitlist'}${list.some(e => e.confirmed) ? ' · <span class="ok">✓</span> confirmed' : ''}</p>
+<ol class="entrants">${main.map(item).join('')}</ol>
+${wait.length ? `<h3 class="waitlist-h">Waitlist</h3><ol class="entrants waitlist">${wait.map((e, i) => item(e, i)).join('')}</ol>` : ''}`;
+}

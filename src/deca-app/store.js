@@ -1,5 +1,6 @@
 // Where a DECA³THLON edition's data is kept: Firestore (deca/<edition> for the competition,
-// deca/<edition>/signups/* for sign-ups), or this browser's localStorage until Firebase is set up.
+// deca/<edition>/signups/* for sign-ups, deca/<edition>/entrants/* for the public names-only list
+// of sign-ups, same ids), or this browser's localStorage until Firebase is set up.
 // Changes are sent as small patches ({ 'scores.game-01.ab12cd': 7 }) so a phone and an iPad
 // entering scores at the same time don't overwrite each other.
 import { firebaseConfig, keeperEmail } from './firebase-config.js';
@@ -42,6 +43,7 @@ function localStore(edition) {
     update: async patch => write(key, applyPatch(read(key), patch)),
     addSignup: async s => write(signKey, [...signups(), { ...s, id: Math.random().toString(36).slice(2, 10), createdAt: Date.now() }]),
     subscribeSignups: cb => watch(() => cb(signups())),
+    subscribeEntrants: cb => watch(() => cb(signups().map(s => ({ id: s.id, name: s.name, confirmed: Boolean(s.added), createdAt: s.createdAt })))),
     updateSignup: async (id, patch) => write(signKey, signups().map(s => s.id === id ? { ...s, ...patch } : s)),
     deleteSignup: async id => write(signKey, signups().filter(s => s.id !== id)),
     onAuth(cb) { authCb = cb; cb(localStorage.getItem(authKey) ? { local: true } : null); },
@@ -66,6 +68,8 @@ async function firebaseStore(edition, withAuth) {
   } else db = fs.getFirestore(app);
   const ref = fs.doc(db, 'deca', edition);
   const signupsRef = fs.collection(db, 'deca', edition, 'signups');
+  const entrantsRef = fs.collection(db, 'deca', edition, 'entrants');
+  const listOf = snap => snap.docs.map(d => ({ id: d.id, ...d.data(), createdAt: d.data().createdAt?.toMillis?.() ?? Date.now() }));
   const a = withAuth ? await import(`${SDK}firebase-auth.js`) : null;
   const auth = a ? a.getAuth(app) : null;
   const toFirestore = patch => Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === null ? fs.deleteField() : v]));
@@ -76,12 +80,28 @@ async function firebaseStore(edition, withAuth) {
       err => onError?.(err)),
     create: comp => fs.setDoc(ref, { ...comp, updatedAt: fs.serverTimestamp() }),
     update: patch => fs.updateDoc(ref, { ...toFirestore(patch), updatedAt: fs.serverTimestamp() }),
-    addSignup: s => fs.addDoc(signupsRef, { ...s, createdAt: fs.serverTimestamp() }),
-    subscribeSignups: (cb, onError) => fs.onSnapshot(fs.query(signupsRef, fs.orderBy('createdAt')),
-      snap => cb(snap.docs.map(d => ({ id: d.id, ...d.data(), createdAt: d.data().createdAt?.toMillis?.() ?? Date.now() }))),
-      err => onError?.(err)),
-    updateSignup: (id, patch) => fs.updateDoc(fs.doc(signupsRef, id), patch),
-    deleteSignup: id => fs.deleteDoc(fs.doc(signupsRef, id)),
+    // A sign-up is saved twice in one go: in full (private) and as just the name (public list).
+    addSignup(s) {
+      const ref = fs.doc(signupsRef);
+      const batch = fs.writeBatch(db);
+      batch.set(ref, { ...s, createdAt: fs.serverTimestamp() });
+      batch.set(fs.doc(entrantsRef, ref.id), { name: s.name, createdAt: fs.serverTimestamp() });
+      return batch.commit();
+    },
+    subscribeSignups: (cb, onError) => fs.onSnapshot(fs.query(signupsRef, fs.orderBy('createdAt')), snap => cb(listOf(snap)), err => onError?.(err)),
+    subscribeEntrants: (cb, onError) => fs.onSnapshot(fs.query(entrantsRef, fs.orderBy('createdAt')), snap => cb(listOf(snap)), err => onError?.(err)),
+    updateSignup(id, patch) {
+      const batch = fs.writeBatch(db);
+      batch.update(fs.doc(signupsRef, id), patch);
+      if ('added' in patch) batch.set(fs.doc(entrantsRef, id), { confirmed: Boolean(patch.added) }, { merge: true });
+      return batch.commit();
+    },
+    deleteSignup(id) {
+      const batch = fs.writeBatch(db);
+      batch.delete(fs.doc(signupsRef, id));
+      batch.delete(fs.doc(entrantsRef, id));
+      return batch.commit();
+    },
     onAuth: cb => (auth ? a.onAuthStateChanged(auth, u => cb(u ? { email: u.email } : null)) : cb(null)),
     signIn: password => a.signInWithEmailAndPassword(auth, keeperEmail, password),
     signOut: () => a.signOut(auth),

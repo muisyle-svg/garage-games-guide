@@ -555,8 +555,11 @@ function landingPage(Y) {
     <p class="landing-soon"><span>${esc(site.landing_badge || 'Coming Soon')}</span></p>
     ${Y.deca && site.signup ? `<p class="landing-cta"><a class="button" href="${link(yb, 'signup/')}">Sign up</a></p>` : ''}
   </div>
-</section>`;
-  return layout({ Y, root, yb, kind: 'home', title: '', body });
+</section>
+${Y.deca && site.signup ? `<div class="deca landing-entrants">${entrantsSection(Y)}</div>` : ''}`;
+  const signups = Y.deca && site.signup;
+  return layout({ Y, root, yb, kind: 'home', title: '', body, modules: signups ? ['deca-app/entrants.js'] : [],
+    head: signups ? `<link rel="stylesheet" href="${root}deca-app/deca.css?v=${ASSET_VERSION}">\n` : '' });
 }
 
 // ---------- DECA³THLON (placement-scored editions: `scoring: placement` in site.md) ----------
@@ -615,6 +618,12 @@ function decaKeeperPage(Y) {
     modules: ['deca-app/keeper.js'], head: `<meta name="robots" content="noindex">\n<link rel="stylesheet" href="${root}deca-app/deca.css?v=${ASSET_VERSION}">\n` });
 }
 
+// The live list of sign-ups (names only): the first 10, then the waitlist (src/deca-app/entrants.js).
+const entrantsSection = Y => `<section class="entrants-wrap" aria-labelledby="entrants-h" data-entrants="${esc(JSON.stringify({ edition: Y.year }))}" hidden>
+    <h2 id="entrants-h">Signed up</h2>
+    <div data-entrants-list></div>
+  </section>`;
+
 // The sign-up form (`signup: true` in site.md). Sign-ups go to Firestore, where only the
 // scorekeeper can read them; the page lists the competitors already confirmed.
 function decaSignupPage(Y) {
@@ -628,17 +637,15 @@ function decaSignupPage(Y) {
     <label>Name <input name="name" autocomplete="name" required maxlength="60"></label>
     <label>Email or phone <span class="hint">so we can confirm your spot</span><input name="contact" autocomplete="email" required maxlength="100"></label>
     <label>Anything we should know? <span class="hint">optional</span><textarea name="note" rows="3" maxlength="500"></textarea></label>
+    <p class="hint">Your name shows on the sign-up list. Your email or phone stays private.</p>
     <label class="hp" aria-hidden="true">Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label>
     <button type="submit" class="button">Sign me up</button>
     <p class="form-status" data-form-status aria-live="polite"></p>
   </form>
-  <section aria-labelledby="confirmed-h" data-confirmed-wrap hidden>
-    <h2 id="confirmed-h">Players</h2>
-    <div data-confirmed></div>
-  </section>
+  ${entrantsSection(Y)}
 </article>`;
   return layout({ Y, root, yb, kind: 'signup', title: s.signup_title || 'Sign up', description: `Sign up for the ${s.title}.`, body,
-    modules: ['deca-app/signup.js'], head: `<link rel="stylesheet" href="${root}deca-app/deca.css?v=${ASSET_VERSION}">\n` });
+    modules: ['deca-app/signup.js', 'deca-app/entrants.js'], head: `<link rel="stylesheet" href="${root}deca-app/deca.css?v=${ASSET_VERSION}">\n` });
 }
 
 function notFoundPage() {

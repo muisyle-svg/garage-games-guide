@@ -1,7 +1,6 @@
-// DECA³THLON sign-up form: saves a sign-up (only the scorekeeper can read them) and lists the
-// competitors already confirmed.
+// DECA³THLON sign-up form: saves a sign-up (only the scorekeeper can read the contact details;
+// the name goes on the public list that entrants.js shows).
 import { openStore, usingFirebase } from './store.js';
-import { esc } from './render.js';
 
 const root = document.querySelector('[data-deca]');
 const info = JSON.parse(root.dataset.deca);
@@ -11,12 +10,6 @@ const SENT = `deca:${info.edition}:signed-up`;
 
 const storeReady = openStore(info.edition);
 
-storeReady.then(store => store.subscribe(comp => {
-  const list = comp?.competitors || [];
-  const wrap = root.querySelector('[data-confirmed-wrap]');
-  wrap.hidden = !list.length;
-  root.querySelector('[data-confirmed]').innerHTML = `<p class="sb-help">${list.length} of 10 spots confirmed.</p><ol class="order-list">${list.map(c => `<li>${esc(c.name)}</li>`).join('')}</ol>`;
-})).catch(() => {});
 
 if (localStorage.getItem(SENT)) status.textContent = "You've already signed up on this device. Sign up again only for someone else.";
 
