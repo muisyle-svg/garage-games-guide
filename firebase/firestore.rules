@@ -21,8 +21,21 @@ service cloud.firestore {
           && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
           && request.resource.data.contact is string && request.resource.data.contact.size() > 0 && request.resource.data.contact.size() <= 100
           && request.resource.data.note is string && request.resource.data.note.size() <= 500
-          && request.resource.data.createdAt == request.time;
+          && request.resource.data.createdAt == request.time
+          // ...and its name goes on the public list in the same save (see entrants below).
+          && existsAfter(/databases/$(database)/documents/deca/$(edition)/entrants/$(id));
         allow read, update, delete: if isKeeper();
+      }
+
+      // The public sign-up list: just the name, saved together with the sign-up (same id).
+      // Anyone can read it; only the scorekeeper can change or delete it.
+      match /entrants/{id} {
+        allow read: if true;
+        allow create: if request.resource.data.keys().hasOnly(['name', 'createdAt'])
+          && request.resource.data.createdAt == request.time
+          && getAfter(/databases/$(database)/documents/deca/$(edition)/signups/$(id)).data.name == request.resource.data.name
+          || isKeeper();
+        allow update, delete: if isKeeper();
       }
     }
   }
