@@ -525,6 +525,18 @@ function notFoundPage() {
     '<head>\n<base href="/">\n');
 }
 
+// Short addresses on garagegames.org for sites hosted elsewhere. The visitor lands on the other
+// site, keeping anything after the address (#/game/12 links into the Tash-Kalar site work).
+const OFFSITE = new Map([
+  ['tash/index.html', 'https://muisyle-svg.github.io/tash-kalar/'],
+]);
+function offsitePage(to) {
+  return `<!doctype html><meta charset="utf-8"><title>Redirecting…</title><meta name="robots" content="noindex">
+<script>location.replace(${JSON.stringify(to)} + location.search + location.hash)</script>
+<meta http-equiv="refresh" content="0; url=${esc(to)}"><link rel="canonical" href="${esc(to)}"><a href="${esc(to)}">Continue</a>
+`;
+}
+
 // An address without a year: sends visitors on to the same page in a year's folder, keeping
 // anything after the address (?compare=… on the Scores page, #section links).
 function redirectPage(fromRel, to) {
@@ -650,6 +662,8 @@ async function main() {
     }
   }
   for (const [rel, to] of redirects) await writeFile(rel, redirectPage(rel, to));
+  // Other sites of ours that live elsewhere but have a short address here.
+  for (const [rel, to] of OFFSITE) await writeFile(rel, offsitePage(to));
   await writeFile('404.html', notFoundPage());
   await writeFile('.nojekyll', '');
 
@@ -657,7 +671,7 @@ async function main() {
   // they're visited. The cache name changes whenever any file does. scores.json is live data
   // and is never precached.
   const files = (await listFiles(OUT)).filter(f => !f.startsWith('.') && f !== '404.html'
-    && !(redirects.has(f) && f !== 'index.html') && !f.endsWith('scores.json')
+    && !(redirects.has(f) && f !== 'index.html') && !OFFSITE.has(f) && !f.endsWith('scores.json')
     && (!/^\d{4}\//.test(f) || f.startsWith(`${current}/`))).sort();
   const hash = crypto.createHash('sha1');
   for (const f of files) hash.update(f).update(await fs.readFile(path.join(OUT, f)));
