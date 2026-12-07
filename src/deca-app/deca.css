@@ -124,7 +124,8 @@ button.button:disabled { opacity: .6; }
 }
 
 /* Public sign-up list (landing and sign-up pages) */
-.landing-entrants { max-width: 560px; margin: 0 auto 32px; padding-top: 0; }
+.landing-entrants { max-width: 560px; margin: 0 auto 32px; padding-top: 0; position: relative; }
+.landing-entrants h2 { margin-top: 8px; }
 .entrants-wrap h2 { text-align: left; }
 .entrants-count { color: var(--muted); font-weight: 600; margin: 0 0 10px; }
 .entrants { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
