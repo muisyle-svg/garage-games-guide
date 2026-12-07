@@ -9,6 +9,9 @@ on:
   workflow_run:
     workflows: [Live scores updated]
     types: [completed]
+  # A push to muisyle-svg/tash-kalar sends this event, so garagegames.org/tash/ stays up to date.
+  repository_dispatch:
+    types: [tash-kalar-updated]
 
 permissions:
   contents: read
@@ -43,6 +46,13 @@ jobs:
           else
             echo "No live scores yet."
           fi
+      # The Tash-Kalar stats site (muisyle-svg/tash-kalar, a public repo) is served at /tash/.
+      - name: Add the Tash-Kalar site
+        run: |
+          git clone --depth 1 https://github.com/muisyle-svg/tash-kalar /tmp/tash-kalar
+          echo "tash-kalar $(git -C /tmp/tash-kalar rev-parse --short HEAD)"
+          rm -rf /tmp/tash-kalar/.git /tmp/tash-kalar/.github /tmp/tash-kalar/tools /tmp/tash-kalar/CLAUDE.md
+          mv /tmp/tash-kalar dist/tash
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
