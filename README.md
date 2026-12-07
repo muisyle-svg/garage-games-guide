@@ -30,7 +30,13 @@ Each year is published at its own address: `/2026/`, `/2026/guidelines/`, `/2026
 4. **Switch the site over** by changing `current_year` in `content/settings.md` to the new year. From then on the addresses without a year open the new guide, and the scorekeeper's live scores show on the new year's Scores page. Nothing changes in the scorekeeper app: it keeps uploading to the `live-scores` branch.
 5. **Update the course map** for the Scores page: put the new `course.jpg` in the year's `images/` folder and a `course.json` listing where each event's bubble sits on it (copy last year's and move the numbers). Without a `course.json` the Scores page just leaves out the course animation.
 
-### Reusing last year's content
+### Other editions: the DECA³THLON
+
+A folder named `<series>-<year>` is an edition of another series, for example `content/years/deca-2027/` for the DECA³THLON 2027. It's published at `/deca-2027/` (and `/deca/` goes to the newest DECA³THLON), appears in the edition picker under the name set by `edition:` in its `site.md`, and borrows images from earlier editions of its own series first, then from the main Garage Games years. It never becomes the "current year": addresses without a year, the live scores and the survey stay with the main series.
+
+While its `site.md` has `coming_soon: true`, the edition is only a landing page: `landing_title`, `landing_subtitle`, the `landing_lines` list and `landing_badge` (default "Coming Soon"), with no menu tabs. Remove `coming_soon` when its events and How it works page are ready.
+
+## Reusing last year's content
 
 Any `site.md`, event or slideshow file can start from last year's version with `from:` in its front matter:
 

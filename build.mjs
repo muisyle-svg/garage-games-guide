@@ -103,7 +103,7 @@ async function readContent(year, rel, seen = []) {
 
 // The year's own copy of a file, or else the newest earlier year that has one.
 async function findContent(year, rel) {
-  for (const y of [year, ...ALL_YEARS.filter(y => y < year).reverse()]) {
+  for (const y of [year, ...fallbacks(year)]) {
     if (await exists(path.join(YEARS, String(y), rel))) return readContent(y, rel);
   }
   return null;
@@ -168,7 +168,7 @@ const imageRefs = text => [...String(text).matchAll(/images\/([^\s)"'?#]+)/g)].m
 async function ensureImage(year, rel) {
   const dest = path.join(OUT, String(year), 'images', rel);
   if (await exists(dest)) return true;
-  for (const y of ALL_YEARS.filter(y => y < year).reverse()) {
+  for (const y of fallbacks(year)) {
     const src = path.join(YEARS, String(y), 'images', rel);
     if (await exists(src)) {
       await fs.mkdir(path.dirname(dest), { recursive: true });
@@ -241,6 +241,7 @@ const link = (base, p) => base + (p === '' ? (EXPLICIT_INDEX ? 'index.html' : ''
 // The same page in another year: an event page goes to that year's page for the event, or
 // to its event list when the event wasn't on that year.
 function samePageIn(Y, kind, slug) {
+  if (Y.comingSoon) return '';
   if (kind === 'guidelines') return 'guidelines/';
   if (kind === 'scoreboard') return 'scoreboard/';
   if (kind === 'survey') return Y.survey ? 'survey/' : '';
@@ -249,24 +250,25 @@ function samePageIn(Y, kind, slug) {
 }
 
 function yearMenu(Y, root, kind, slug) {
-  const years = [...SITE.listed, ...(Y.hidden ? [Y] : [])].sort((a, b) => b.year - a.year);
+  const years = [...SITE.listed, ...(Y.hidden && !SITE.listed.includes(Y) ? [Y] : [])].sort(newestFirst);
   const items = years.map(o => {
     const p = samePageIn(o, kind, slug);
-    const href = link(`${root}${o.year}/`, p) + (kind === 'event' && !p ? '#events' : '');
-    return `<li><a href="${href}"${o.year === Y.year ? ' aria-current="true"' : ''}>${o.year}${o.year === SITE.current ? '<span class="year-now"> · current</span>' : ''}</a></li>`;
+    const href = link(`${root}${o.year}/`, p) + (kind === 'event' && !p && !o.comingSoon ? '#events' : '');
+    return `<li><a href="${href}"${o.year === Y.year ? ' aria-current="true"' : ''}>${esc(o.label)}${o.year === SITE.current ? '<span class="year-now"> · current</span>' : ''}</a></li>`;
   }).join('');
   return `<details class="year-menu">
-    <summary aria-label="Event year: ${Y.year}. Change year">${Y.year}</summary>
-    <ul aria-label="Event year">${items}</ul>
+    <summary aria-label="Edition: ${esc(Y.label)}. Change edition">${esc(Y.label)}</summary>
+    <ul aria-label="Edition">${items}</ul>
   </details>`;
 }
 
-function layout({ Y, root, yb, kind, slug, title, description, body, scripts = [] }) {
+function layout({ Y, root, yb, kind, slug, title, description, body, scripts = [], modules = [], head = '' }) {
   const site = Y.site;
   const full = title ? `${title} · ${site.title}` : `${site.title}: ${site.tagline}`;
-  const brand = String(site.title).replace(/\s*\d{4}$/, '');
+  const brand = site.brand || String(site.title).replace(/\s*\d{4}$/, '');
   const current = SITE.byYear.get(SITE.current);
-  const note = Y.year === SITE.current ? '' : `<p class="year-note">${Y.year > SITE.current ? 'This is a preview of' : "You're looking at"} the ${Y.year} guide. <a href="${link(`${root}${SITE.current}/`, samePageIn(current, kind, slug))}">See ${SITE.current}</a></p>`;
+  // Editions of another series (the DECA³THLON) stand on their own: no "see the current year" note.
+  const note = Y.year === SITE.current || Y.series !== current.series ? '' : `<p class="year-note">${Y.num > current.num ? 'This is a preview of' : "You're looking at"} the ${esc(Y.label)} guide. <a href="${link(`${root}${SITE.current}/`, samePageIn(current, kind, slug))}">See ${SITE.current}</a></p>`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -280,7 +282,7 @@ function layout({ Y, root, yb, kind, slug, title, description, body, scripts = [
 <link rel="icon" href="${root}icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="${root}style.css?v=${ASSET_VERSION}">
 <script src="${root}app.js?v=${ASSET_VERSION}" defer></script>
-${scripts.map(s => `<script src="${root}${s}?v=${ASSET_VERSION}" defer></script>\n`).join('')}</head>
+${scripts.map(s => `<script src="${root}${s}?v=${ASSET_VERSION}" defer></script>\n`).join('')}${modules.map(s => `<script type="module" src="${root}${s}?v=${ASSET_VERSION}"></script>\n`).join('')}${head}</head>
 <body data-base="${esc(root)}" data-year="${Y.year}" data-explicit-index="${EXPLICIT_INDEX}">
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
@@ -288,11 +290,11 @@ ${scripts.map(s => `<script src="${root}${s}?v=${ASSET_VERSION}" defer></script>
     <a class="brand" href="${link(yb, '')}"><span class="brand-mark" aria-hidden="true"></span><span class="brand-text">${esc(brand)}</span></a>
     ${yearMenu(Y, root, kind, slug)}
   </div>
-  <nav aria-label="Main"><ul>
+  ${Y.comingSoon ? '' : `<nav aria-label="Main"><ul>
     <li><a href="${link(yb, 'guidelines/')}"${kind === 'guidelines' ? ' aria-current="page"' : ''}>How it works</a></li>
     <li><a href="${link(yb, '')}#events"${kind === 'home' ? ' aria-current="page"' : ''}>Events</a></li>
-    <li><a href="${link(yb, 'scoreboard/')}"${kind === 'scoreboard' ? ' aria-current="page"' : ''}>Scores</a></li>
-${Y.survey ? `    <li><a href="${link(yb, 'survey/')}"${kind === 'survey' ? ' aria-current="page"' : ''}>Survey</a></li>\n` : ''}  </ul></nav>
+    <li><a href="${link(yb, 'scoreboard/')}"${kind === 'scoreboard' ? ' aria-current="page"' : ''}>${esc(Y.site.scores_label || 'Scores')}</a></li>
+${Y.survey ? `    <li><a href="${link(yb, 'survey/')}"${kind === 'survey' ? ' aria-current="page"' : ''}>Survey</a></li>\n` : ''}  </ul></nav>`}
 </header>
 <main id="main" tabindex="-1">
 ${note}${body}
@@ -366,9 +368,9 @@ function homePage(Y) {
 
 <section id="events" aria-labelledby="events-h">
   <h2 id="events-h" class="section-title">Events</h2>
-  <ul class="cards" id="cards">
+  ${events.length ? `<ul class="cards" id="cards">
     ${events.map(e => card(e, yb)).join('\n')}
-  </ul>
+  </ul>` : `<p class="empty-note">${esc(site.events_note || 'The events will be announced soon.')}</p>`}
 </section>`;
   return layout({ Y, root, yb, kind: 'home', title: '', body });
 }
@@ -457,7 +459,7 @@ function guidelinesPage(Y) {
   </div>
   ${[
     ...Y.siteSections.map(s => box(slugify(s.heading), s.heading, siteImages(md(s.md), yb, Y.imageVersions))),
-    box('event-list', 'Event list', lineup(Y.events, yb)),
+    ...(Y.events.length ? [box('event-list', 'Event list', lineup(Y.events, yb))] : []),
   ].join('\n')}
 </article>`;
   return layout({ Y, root, yb, kind: 'guidelines', title: 'How it works', body });
@@ -514,6 +516,29 @@ function surveyPage(Y) {
   return layout({ Y, root, yb, kind: 'survey', title, description: `${Y.site.title} feedback survey.`, body });
 }
 
+// The landing page of an edition that isn't ready yet: the name, a few lines from site.md and
+// "Coming Soon". A 10 × 10 grid of lights behind the text twinkles (100 dots, 10 tries each).
+function landingPage(Y) {
+  const { site } = Y;
+  const root = '../', yb = './';
+  const dots = Array.from({ length: 100 }, (_, i) => {
+    const d = ((i * 37) % 100) / 10;   // a scattered but fixed delay for each light
+    return `<i style="--d:${d.toFixed(1)}s"></i>`;
+  }).join('');
+  const lines = (site.landing_lines || []).map(l => `<p class="landing-line">${mdInline(String(l))}</p>`).join('');
+  const body = `
+<section class="landing" aria-labelledby="landing-h">
+  <div class="landing-grid" aria-hidden="true">${dots}</div>
+  <div class="landing-text">
+    <h1 id="landing-h" class="landing-title">${esc(site.landing_title || site.title).replace('³', '<sup>3</sup>')}</h1>
+    ${site.landing_subtitle ? `<p class="landing-sub">${esc(site.landing_subtitle)}</p>` : ''}
+    ${lines}
+    <p class="landing-soon"><span>${esc(site.landing_badge || 'Coming Soon')}</span></p>
+  </div>
+</section>`;
+  return layout({ Y, root, yb, kind: 'home', title: '', body });
+}
+
 function notFoundPage() {
   // GitHub Pages serves 404.html at any URL depth, so relative links would break. The site lives
   // at the root of its own domain (garagegames.org), so a <base href="/"> fixes them.
@@ -539,7 +564,24 @@ function redirectPage(fromRel, to) {
 // ---------- build ----------
 
 let ASSET_VERSION = 'dev';
-let ALL_YEARS = [];   // every folder in content/years/, oldest first
+let ALL_YEARS = [];   // every folder in content/years/ (an edition: "2026", "deca-2027"), oldest first
+
+// An edition is a year of a series: "2026" is the main Garage Games series, "deca-2027" is the
+// 2027 DECA³THLON. Its folder name is also its web address (/2026/, /deca-2027/).
+const EDITION = /^(?:([a-z][a-z0-9]*)-)?(\d{4})$/;
+const editionYear = id => Number(String(id).match(EDITION)[2]);
+const editionSeries = id => String(id).match(EDITION)[1] || '';
+const newestFirst = (a, b) => b.num - a.num || a.series.localeCompare(b.series);
+// Where an edition borrows files it doesn't have (images, slideshows): earlier editions of its own
+// series, newest first, then editions of other series up to the same year.
+function fallbacks(id) {
+  const y = editionYear(id), s = editionSeries(id);
+  const older = ALL_YEARS.filter(o => o !== id && editionYear(o) <= y);
+  const same = older.filter(o => editionSeries(o) === s && editionYear(o) < y);
+  const other = older.filter(o => editionSeries(o) !== s);
+  const byNewest = (a, b) => editionYear(b) - editionYear(a);
+  return [...same.sort(byNewest), ...other.sort(byNewest)];
+}
 let SITE = null;      // { current, listed, byYear }
 
 async function writeFile(rel, content) {
@@ -560,11 +602,12 @@ async function listFiles(dir, prefix = '') {
 
 async function loadSettings() {
   ALL_YEARS = (await fs.readdir(YEARS, { withFileTypes: true }))
-    .filter(d => d.isDirectory() && /^\d{4}$/.test(d.name)).map(d => Number(d.name)).sort((a, b) => a - b);
+    .filter(d => d.isDirectory() && EDITION.test(d.name)).map(d => d.name)
+    .sort((a, b) => editionYear(a) - editionYear(b) || editionSeries(a).localeCompare(editionSeries(b)));
   if (!ALL_YEARS.length) throw new Error('No years in content/years/');
   const file = path.join(CONTENT, 'settings.md');
   const { data } = await exists(file) ? parseFrontMatter(await fs.readFile(file, 'utf8'), 'settings.md') : { data: {} };
-  const current = Number(data.current_year || ALL_YEARS[ALL_YEARS.length - 1]);
+  const current = String(data.current_year || ALL_YEARS.filter(y => !editionSeries(y)).pop());
   if (!ALL_YEARS.includes(current)) throw new Error(`settings.md: current_year ${current} has no folder in content/years/`);
   return current;
 }
@@ -575,7 +618,9 @@ async function loadYear(year) {
   const events = await loadEvents(year);
   const courseFile = path.join(YEARS, String(year), 'course.json');
   const course = await exists(courseFile) ? JSON.parse(await fs.readFile(courseFile, 'utf8')) : null;
-  return { year, site, siteBody, siteSections, events, course, survey: surveyOf(year, site), hidden: site.hidden === true };
+  // `edition:` in site.md names it in the edition picker (default: the folder name, "2026").
+  return { year, num: editionYear(year), series: editionSeries(year), label: String(site.edition || year),
+    comingSoon: site.coming_soon === true, site, siteBody, siteSections, events, course, survey: surveyOf(year, site), hidden: site.hidden === true };
 }
 
 // `survey:` in site.md: a Tally form id (EqKae4) or link (https://tally.so/r/EqKae4).
@@ -619,6 +664,8 @@ async function main() {
   for (const Y of years) {
     await prepareImages(Y);
     const y = Y.year;
+    // A "coming soon" edition (`coming_soon: true` in site.md) is just its landing page for now.
+    if (Y.comingSoon) { await writeFile(`${y}/index.html`, landingPage(Y)); continue; }
     await writeFile(`${y}/index.html`, homePage(Y));
     await writeFile(`${y}/guidelines/index.html`, guidelinesPage(Y));
     await writeFile(`${y}/scoreboard/index.html`, scoreboardPage(Y));
@@ -640,14 +687,19 @@ async function main() {
     ['scoreboard/index.html', `${current}/scoreboard/`],
   ]);
   // /survey/ goes to the newest survey up to the current year.
-  const surveyed = years.filter(Y => Y.survey && Y.year <= current && !(Y.hidden && Y.year !== current)).pop();
+  const cur = byYear.get(current);
+  const main = years.filter(Y => Y.series === cur.series && Y.num <= cur.num && !(Y.hidden && Y.year !== current));
+  const surveyed = main.filter(Y => Y.survey).pop();
   if (surveyed) redirects.set('survey/index.html', `${surveyed.year}/survey/`);
-  for (const Y of [byYear.get(current), ...[...years].reverse()]) {
-    if (Y.year > current) continue;
+  for (const Y of [cur, ...[...main].reverse()]) {
     for (const e of Y.events) {
       const rel = `events/${e.slug}/index.html`;
       if (!redirects.has(rel)) redirects.set(rel, `${Y.year}/events/${e.slug}/`);
     }
+  }
+  // A series' own short address (/deca/) goes to its newest edition (/deca-2027/).
+  for (const Y of [...years].sort(newestFirst)) {
+    if (Y.series && !Y.hidden && !redirects.has(`${Y.series}/index.html`)) redirects.set(`${Y.series}/index.html`, `${Y.year}/`);
   }
   for (const [rel, to] of redirects) await writeFile(rel, redirectPage(rel, to));
   await writeFile('404.html', notFoundPage());
@@ -658,14 +710,14 @@ async function main() {
   // and is never precached.
   const files = (await listFiles(OUT)).filter(f => !f.startsWith('.') && f !== '404.html'
     && !(redirects.has(f) && f !== 'index.html') && !f.endsWith('scores.json')
-    && (!/^\d{4}\//.test(f) || f.startsWith(`${current}/`))).sort();
+    && (!ALL_YEARS.includes(f.split('/')[0]) || f.startsWith(`${current}/`))).sort();
   const hash = crypto.createHash('sha1');
   for (const f of files) hash.update(f).update(await fs.readFile(path.join(OUT, f)));
   const precache = [];
   for (const f of files) {
     if (f.endsWith('index.html') && !EXPLICIT_INDEX) precache.push(f.slice(0, -'index.html'.length) || './');
     else if (f === 'style.css' || f === 'app.js' || f === 'scoreboard.js') precache.push(`${f}?v=${ASSET_VERSION}`);
-    else if (/^\d{4}\/images\//.test(f)) precache.push(`${f}?v=${await fileVersion(f)}`);
+    else if (/^[\w-]+\/images\//.test(f)) precache.push(`${f}?v=${await fileVersion(f)}`);
     else precache.push(f);
   }
   const sw = (await fs.readFile(path.join(SRC, 'sw.js'), 'utf8'))
