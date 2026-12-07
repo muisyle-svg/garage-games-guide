@@ -117,4 +117,4 @@ npm run preview    # builds and serves it at http://localhost:3000
 
 ## Publishing
 
-Every push to `main` rebuilds and publishes to GitHub Pages through `.github/workflows/pages.yml`. Cloudflare Pages works too: build command `npm run build`, output folder `dist`.
+Every push to `main` rebuilds and publishes to GitHub Pages through `.github/workflows/pages.yml`. The site is served at the root of https://garagegames.org (custom domain set in the repo's Settings → Pages; DNS at Porkbun), so every page links relatively and the 404 page uses `<base href="/">`. Old `muisyle-svg.github.io/garage-games-guide/...` links redirect there automatically. No `CNAME` file is needed: with an Actions deploy, the domain comes from the Pages settings. Cloudflare Pages works too: build command `npm run build`, output folder `dist`.
