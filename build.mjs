@@ -515,14 +515,14 @@ function surveyPage(Y) {
 }
 
 function notFoundPage() {
-  // GitHub Pages serves 404.html at any URL depth, so relative links would break. A <base> tag
-  // pointing at the site root (first path segment on *.github.io project sites) fixes them.
+  // GitHub Pages serves 404.html at any URL depth, so relative links would break. The site lives
+  // at the root of its own domain (garagegames.org), so a <base href="/"> fixes them.
   const Y = SITE.byYear.get(SITE.current);
   const yb = `${Y.year}/`;
   const body = `<section class="hero"><h1>Not found</h1><p>That page isn't in the guide.</p>
 <p><a class="button" href="${link(yb, '')}">See all events</a></p></section>`;
   return layout({ Y, root: './', yb, kind: 'notfound', title: 'Not found', body }).replace('<head>\n',
-    `<head>\n<script>document.write('<base href="' + (location.hostname.endsWith('github.io') ? '/' + location.pathname.split('/')[1] + '/' : '/') + '">')</script>\n`);
+    '<head>\n<base href="/">\n');
 }
 
 // An address without a year: sends visitors on to the same page in a year's folder, keeping
