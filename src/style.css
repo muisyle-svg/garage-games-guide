@@ -473,3 +473,6 @@ h2 { font-size: 1.35rem; font-weight: 800; }
 .landing-cta { margin: 26px 0 0; }
 .landing-cta .button { font-size: 1.1rem; padding: 12px 30px; text-shadow: none; background: var(--text); color: var(--bg); }
 .empty-note { color: var(--muted); }
+/* With the sign-up list below it, the landing block only takes the room it needs. */
+.landing.landing-compact { min-height: 0; padding: 28px 0 20px; }
+.landing.landing-compact .landing-grid { width: min(94vw, 520px); }

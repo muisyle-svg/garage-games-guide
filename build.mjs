@@ -546,7 +546,7 @@ function landingPage(Y) {
   }).join('');
   const lines = (site.landing_lines || []).map(l => `<p class="landing-line">${mdInline(String(l))}</p>`).join('');
   const body = `
-<section class="landing" aria-labelledby="landing-h">
+<section class="landing${Y.deca && site.signup ? ' landing-compact' : ''}" aria-labelledby="landing-h">
   <div class="landing-grid" aria-hidden="true">${dots}</div>
   <div class="landing-text">
     <h1 id="landing-h" class="landing-title">${esc(site.landing_title || site.title).replace('³', '<sup>3</sup>')}</h1>
