@@ -142,7 +142,9 @@ async function loadEvents(year) {
 function placeholderSvg(title, i) {
   const hues = [18, 42, 190, 265, 330, 150, 210];
   const h = hues[i % hues.length];
-  const initials = title.split(/\s+/).filter(w => /^[A-Za-z]/.test(w) && !/^(the|a|and|of)$/i.test(w))
+  // "Game 7" shows just 7; other titles show their initials.
+  const numbered = title.match(/^\S+\s+(\d+)$/);
+  const initials = numbered ? numbered[1] : title.split(/\s+/).filter(w => /^[A-Za-z0-9]/.test(w) && !/^(the|a|and|of)$/i.test(w))
     .slice(0, 2).map(w => w[0].toUpperCase()).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="${esc(title)}">
 <defs><pattern id="s" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -241,6 +243,7 @@ const link = (base, p) => base + (p === '' ? (EXPLICIT_INDEX ? 'index.html' : ''
 // The same page in another year: an event page goes to that year's page for the event, or
 // to its event list when the event wasn't on that year.
 function samePageIn(Y, kind, slug) {
+  if (kind === 'signup' || kind === 'scorekeeper') return Y.deca ? `${kind}/` : '';
   if (Y.comingSoon) return '';
   if (kind === 'guidelines') return 'guidelines/';
   if (kind === 'scoreboard') return 'scoreboard/';
@@ -260,6 +263,19 @@ function yearMenu(Y, root, kind, slug) {
     <summary aria-label="Edition: ${esc(Y.label)}. Change edition">${esc(Y.label)}</summary>
     <ul aria-label="Edition">${items}</ul>
   </details>`;
+}
+
+// The tabs in the top bar. A coming-soon edition shows only its Sign up tab (if it has one).
+function navMenu(Y, yb, kind) {
+  const tab = (p, k, label) => `    <li><a href="${link(yb, p)}${p === '' ? '#events' : ''}"${kind === k ? ' aria-current="page"' : ''}>${esc(label)}</a></li>`;
+  const tabs = Y.comingSoon ? [] : [
+    tab('guidelines/', 'guidelines', 'How it works'),
+    tab('', 'home', Y.site.events_label || 'Events'),
+    tab('scoreboard/', 'scoreboard', Y.site.scores_label || 'Scores'),
+  ];
+  if (Y.survey) tabs.push(tab('survey/', 'survey', 'Survey'));
+  if (Y.deca && Y.site.signup) tabs.push(tab('signup/', 'signup', 'Sign up'));
+  return tabs.length ? `<nav aria-label="Main"><ul>\n${tabs.join('\n')}\n  </ul></nav>` : '';
 }
 
 function layout({ Y, root, yb, kind, slug, title, description, body, scripts = [], modules = [], head = '' }) {
@@ -290,18 +306,14 @@ ${scripts.map(s => `<script src="${root}${s}?v=${ASSET_VERSION}" defer></script>
     <a class="brand" href="${link(yb, '')}"><span class="brand-mark" aria-hidden="true"></span><span class="brand-text">${esc(brand)}</span></a>
     ${yearMenu(Y, root, kind, slug)}
   </div>
-  ${Y.comingSoon ? '' : `<nav aria-label="Main"><ul>
-    <li><a href="${link(yb, 'guidelines/')}"${kind === 'guidelines' ? ' aria-current="page"' : ''}>How it works</a></li>
-    <li><a href="${link(yb, '')}#events"${kind === 'home' ? ' aria-current="page"' : ''}>Events</a></li>
-    <li><a href="${link(yb, 'scoreboard/')}"${kind === 'scoreboard' ? ' aria-current="page"' : ''}>${esc(Y.site.scores_label || 'Scores')}</a></li>
-${Y.survey ? `    <li><a href="${link(yb, 'survey/')}"${kind === 'survey' ? ' aria-current="page"' : ''}>Survey</a></li>\n` : ''}  </ul></nav>`}
+  ${navMenu(Y, yb, kind)}
 </header>
 <main id="main" tabindex="-1">
 ${note}${body}
 </main>
 <footer class="footer">
   <p>${esc(site.title)} · ${esc(site.tagline)}</p>
-  <p class="offline-status" aria-live="polite"></p>
+${Y.deca ? `  <p><a href="${link(yb, 'scorekeeper/')}">Scorekeeper</a></p>\n` : ''}  <p class="offline-status" aria-live="polite"></p>
 </footer>
 </body>
 </html>
@@ -321,13 +333,20 @@ const ICON = {
   decay: '<path d="M3 6l6 6 4-3 8 8"/><path d="M21 11v6h-6"/>',
   auto: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',
   hit: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>',
+  tries: '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5"/><path d="M20 3.5v5h-5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.5"/><path d="M4 20.5v-5h5"/>',
+  high: '<path d="M12 20V5"/><path d="M6 11l6-6 6 6"/>',
+  low: '<path d="M12 4v15"/><path d="M6 13l6 6 6-6"/>',
 };
 const icon = k => `<svg class="stat-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 const stat = (k, value, label, title) => `<li class="stat stat-${k}" title="${esc(title)}">${icon(k)}<span class="stat-text"><span class="stat-value">${value}</span><span class="stat-label">${label}</span></span></li>`;
 
 // Points bubble plus scoring badges for the top of an event page.
 function stats(e, compact = false) {
-  const out = [`<li>${pill(e, !compact)}</li>`];
+  const out = e.points != null || e.bonus ? [`<li>${pill(e, !compact)}</li>`] : [];
+  // DECA³THLON games: tries, and whether the highest or lowest total wins.
+  if (e.tries != null) out.push(stat('tries', String(e.tries), 'attempts', `Each player gets ${e.tries} attempts`));
+  if (e.better === 'high' || e.better === 'low') out.push(stat(e.better === 'low' ? 'low' : 'high', e.better === 'low' ? 'Lowest' : 'Highest', 'total wins',
+    e.better === 'low' ? 'The lowest total of all tries wins' : 'The highest total of all tries wins'));
   if (e.points_label) out.push(stat('hit', esc(e.points_label), 'per hit', `Each button hit is worth ${e.points_label}`));
   if (e.grace_period != null) out.push(stat('grace', `${e.grace_period} s`, 'grace', `Grace period: finish within ${e.grace_period} seconds to keep every point`));
   if (e.points_per_second != null) out.push(stat('decay', `−${e.points_per_second}/s`, 'after grace', `After the grace period you lose ${e.points_per_second} ${e.points_per_second === 1 ? 'point' : 'points'} every second`));
@@ -388,7 +407,7 @@ function eventPage(Y, e, prev, next) {
 
   const body = `
 <article class="event">
-  <nav class="crumbs" aria-label="Breadcrumb"><a href="${link(yb, '')}">All events</a></nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="${link(yb, '')}">All ${esc(String(Y.site.events_label || 'Events').toLowerCase())}</a></nav>
   <header class="event-head">
     ${e.subtitle ? `<p class="eyebrow">${esc(e.subtitle)}</p>` : ''}
     <h1>${esc(e.title)}</h1>
@@ -407,7 +426,7 @@ function eventPage(Y, e, prev, next) {
     ${prev ? `<a rel="prev" href="${link(yb, `events/${prev.slug}/`)}"><span>Previous</span>${esc(prev.title)}</a>` : '<span></span>'}
     ${next ? `<a rel="next" href="${link(yb, `events/${next.slug}/`)}"><span>Next</span>${esc(next.title)}</a>` : '<span></span>'}
   </nav>
-  ${box('all-events', 'All events', lineup(Y.events, yb, e.slug), false)}
+  ${box('all-events', `All ${String(Y.site.events_label || 'Events').toLowerCase()}`, lineup(Y.events, yb, e.slug), false)}
 </article>`;
   const desc = plain(md(e.objective || '')).slice(0, 155);
   return layout({ Y, root, yb, kind: 'event', slug: e.slug, title: e.title, description: desc, body });
@@ -534,9 +553,92 @@ function landingPage(Y) {
     ${site.landing_subtitle ? `<p class="landing-sub">${esc(site.landing_subtitle)}</p>` : ''}
     ${lines}
     <p class="landing-soon"><span>${esc(site.landing_badge || 'Coming Soon')}</span></p>
+    ${Y.deca && site.signup ? `<p class="landing-cta"><a class="button" href="${link(yb, 'signup/')}">Sign up</a></p>` : ''}
   </div>
 </section>`;
   return layout({ Y, root, yb, kind: 'home', title: '', body });
+}
+
+// ---------- DECA³THLON (placement-scored editions: `scoring: placement` in site.md) ----------
+// Scores live in Firebase (src/deca-app/firebase-config.js), one document per edition, so the
+// scorekeeper on a phone or iPad and the public standings update live. The guide's own event
+// files (title, order, `better: low`) give the scorekeeper its starting event list.
+function decaData(Y) {
+  return esc(JSON.stringify({
+    edition: Y.year, title: Y.site.title,
+    events: Y.events.map(e => ({ id: e.slug, slug: e.slug, name: e.title, better: e.better === 'low' ? 'low' : 'high' })),
+  }));
+}
+
+function decaStandingsPage(Y) {
+  const root = '../../', yb = '../';
+  const body = `
+<article class="deca" data-deca="${decaData(Y)}" data-year-base="${yb}">
+  <h1>${esc(Y.site.scores_label || 'Standings')}</h1>
+  <p class="deca-status" data-status aria-live="polite">Loading standings…</p>
+  <section aria-labelledby="overall-h">
+    <h2 id="overall-h">Overall</h2>
+    <p class="sb-help">Only placement counts: each game awards points by finishing place, and ties share the points of the places they cover. Level on points? Most game wins, then most 2nd places, and so on.</p>
+    <div data-overall></div>
+  </section>
+  <section aria-labelledby="next-h" data-next-wrap hidden>
+    <h2 id="next-h">Up next</h2>
+    <div data-next></div>
+  </section>
+  <section aria-labelledby="events-h">
+    <h2 id="events-h">Game results</h2>
+    <div data-events></div>
+  </section>
+  <section aria-labelledby="points-h">
+    <h2 id="points-h">Points per place</h2>
+    <div data-points></div>
+  </section>
+</article>`;
+  return layout({ Y, root, yb, kind: 'scoreboard', title: Y.site.scores_label || 'Standings', description: `${Y.site.title} standings.`, body,
+    modules: ['deca-app/standings.js'], head: `<link rel="stylesheet" href="${root}deca-app/deca.css?v=${ASSET_VERSION}">\n` });
+}
+
+// The scorekeeper, at /<edition>/scorekeeper/ (linked at the bottom of every page). It opens with
+// the scorekeeper password; the Firestore rules let only that sign-in save.
+function decaKeeperPage(Y) {
+  const root = '../../', yb = '../';
+  const body = `
+<article class="deca keeper" data-deca="${decaData(Y)}" data-keeper>
+  <div class="keeper-head">
+    <h1>Scorekeeper</h1>
+    <div class="keeper-account" data-account></div>
+  </div>
+  <p class="deca-status" data-status aria-live="polite">Loading…</p>
+  <div data-app></div>
+</article>`;
+  return layout({ Y, root, yb, kind: 'scorekeeper', title: 'Scorekeeper', description: `${Y.site.title} scorekeeper.`, body,
+    modules: ['deca-app/keeper.js'], head: `<meta name="robots" content="noindex">\n<link rel="stylesheet" href="${root}deca-app/deca.css?v=${ASSET_VERSION}">\n` });
+}
+
+// The sign-up form (`signup: true` in site.md). Sign-ups go to Firestore, where only the
+// scorekeeper can read them; the page lists the competitors already confirmed.
+function decaSignupPage(Y) {
+  const root = '../../', yb = '../';
+  const s = Y.site;
+  const body = `
+<article class="deca signup" data-deca="${decaData(Y)}">
+  <h1>${esc(s.signup_title || 'Sign up')}</h1>
+  ${s.signup_intro ? `<div class="signup-intro">${md(String(s.signup_intro))}</div>` : ''}
+  <form class="deca-form" data-signup novalidate>
+    <label>Name <input name="name" autocomplete="name" required maxlength="60"></label>
+    <label>Email or phone <span class="hint">so we can confirm your spot</span><input name="contact" autocomplete="email" required maxlength="100"></label>
+    <label>Anything we should know? <span class="hint">optional</span><textarea name="note" rows="3" maxlength="500"></textarea></label>
+    <label class="hp" aria-hidden="true">Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label>
+    <button type="submit" class="button">Sign me up</button>
+    <p class="form-status" data-form-status aria-live="polite"></p>
+  </form>
+  <section aria-labelledby="confirmed-h" data-confirmed-wrap hidden>
+    <h2 id="confirmed-h">Players</h2>
+    <div data-confirmed></div>
+  </section>
+</article>`;
+  return layout({ Y, root, yb, kind: 'signup', title: s.signup_title || 'Sign up', description: `Sign up for the ${s.title}.`, body,
+    modules: ['deca-app/signup.js'], head: `<link rel="stylesheet" href="${root}deca-app/deca.css?v=${ASSET_VERSION}">\n` });
 }
 
 function notFoundPage() {
@@ -620,7 +722,7 @@ async function loadYear(year) {
   const course = await exists(courseFile) ? JSON.parse(await fs.readFile(courseFile, 'utf8')) : null;
   // `edition:` in site.md names it in the edition picker (default: the folder name, "2026").
   return { year, num: editionYear(year), series: editionSeries(year), label: String(site.edition || year),
-    comingSoon: site.coming_soon === true, site, siteBody, siteSections, events, course, survey: surveyOf(year, site), hidden: site.hidden === true };
+    comingSoon: site.coming_soon === true, deca: site.scoring === 'placement', site, siteBody, siteSections, events, course, survey: surveyOf(year, site), hidden: site.hidden === true };
 }
 
 // `survey:` in site.md: a Tally form id (EqKae4) or link (https://tally.so/r/EqKae4).
@@ -647,7 +749,14 @@ async function main() {
   const css = await fs.readFile(path.join(SRC, 'style.css'), 'utf8');
   const js = await fs.readFile(path.join(SRC, 'app.js'), 'utf8');
   const scoreboardJs = await fs.readFile(path.join(SRC, 'scoreboard.js'), 'utf8');
-  ASSET_VERSION = crypto.createHash('sha1').update(css + js + scoreboardJs).digest('hex').slice(0, 8);
+  // The DECA³THLON sign-up, scorekeeper and standings scripts (src/deca-app/), served at /deca-app/.
+  const decaFiles = (await fs.readdir(path.join(SRC, 'deca-app'))).filter(f => /\.(js|css)$/.test(f)).sort();
+  const decaSrc = await Promise.all(decaFiles.map(f => fs.readFile(path.join(SRC, 'deca-app', f), 'utf8')));
+  ASSET_VERSION = crypto.createHash('sha1').update(css + js + scoreboardJs + decaSrc.join('')).digest('hex').slice(0, 8);
+  // The modules import each other by plain name: add the version so a new build never mixes old and new files.
+  for (const [i, f] of decaFiles.entries()) {
+    await writeFile(`deca-app/${f}`, decaSrc[i].replace(/(from\s+|import\()'\.\/([\w-]+\.js)'/g, `$1'./$2?v=${ASSET_VERSION}'`));
+  }
 
   await writeFile('style.css', css);
   await writeFile('app.js', js);
@@ -665,10 +774,12 @@ async function main() {
     await prepareImages(Y);
     const y = Y.year;
     // A "coming soon" edition (`coming_soon: true` in site.md) is just its landing page for now.
-    if (Y.comingSoon) { await writeFile(`${y}/index.html`, landingPage(Y)); continue; }
-    await writeFile(`${y}/index.html`, homePage(Y));
+    // While it's coming soon, the other pages are still built (for checking) but not in the menu.
+    await writeFile(`${y}/index.html`, Y.comingSoon ? landingPage(Y) : homePage(Y));
     await writeFile(`${y}/guidelines/index.html`, guidelinesPage(Y));
-    await writeFile(`${y}/scoreboard/index.html`, scoreboardPage(Y));
+    await writeFile(`${y}/scoreboard/index.html`, Y.deca ? decaStandingsPage(Y) : scoreboardPage(Y));
+    if (Y.deca) await writeFile(`${y}/scorekeeper/index.html`, decaKeeperPage(Y));
+    if (Y.deca && Y.site.signup) await writeFile(`${y}/signup/index.html`, decaSignupPage(Y));
     if (Y.survey) await writeFile(`${y}/survey/index.html`, surveyPage(Y));
     for (const [i, e] of Y.events.entries()) {
       await writeFile(`${y}/events/${e.slug}/index.html`, eventPage(Y, e, Y.events[i - 1], Y.events[i + 1]));
@@ -710,6 +821,7 @@ async function main() {
   // and is never precached.
   const files = (await listFiles(OUT)).filter(f => !f.startsWith('.') && f !== '404.html'
     && !(redirects.has(f) && f !== 'index.html') && !f.endsWith('scores.json')
+    && !f.startsWith('deca-app/')
     && (!ALL_YEARS.includes(f.split('/')[0]) || f.startsWith(`${current}/`))).sort();
   const hash = crypto.createHash('sha1');
   for (const f of files) hash.update(f).update(await fs.readFile(path.join(OUT, f)));
