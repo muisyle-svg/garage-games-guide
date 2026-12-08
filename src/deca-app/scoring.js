@@ -160,3 +160,33 @@ export function parseScore(text) {
 }
 
 export const formatPoints = n => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, ''));
+
+// ---- Rules text that follows the scorekeeper's settings (How it works, home page steps) ----
+// The build writes these with the default points; rules-live.js rewrites them from the saved
+// competition. Tokens in site.md: {{points_list}}, {{points_table}}, {{tie_example}}, {{first_points}}.
+const placesShown = comp => Math.max(10, comp.competitors?.length || 0);
+
+// "1st gets 15, 2nd 12, 3rd 10, then 8, 6, 5, 4, 3, 2 and 1"
+export function pointsListText(comp) {
+  const p = Array.from({ length: placesShown(comp) }, (_, i) => pointsFor(comp.points, i + 1));
+  const rest = p.slice(3).map(String);
+  const tail = rest.length > 1 ? `${rest.slice(0, -1).join(', ')} and ${rest[rest.length - 1]}` : rest.join('');
+  return `1st gets ${p[0]}, 2nd ${p[1]}, 3rd ${p[2]}${tail ? `, then ${tail}` : ''}`;
+}
+
+export function pointsTableHtml(comp) {
+  const n = placesShown(comp);
+  const places = Array.from({ length: n }, (_, i) => `<th>${ordinal(i + 1)}</th>`).join('');
+  const pts = Array.from({ length: n }, (_, i) => `<td>${pointsFor(comp.points, i + 1)}</td>`).join('');
+  return `<table>\n<thead>\n<tr>\n<th>Place</th>${places}</tr>\n</thead>\n<tbody><tr>\n<td>Points</td>${pts}</tr>\n</tbody></table>`;
+}
+
+export const tieExampleText = comp =>
+  `If three players tie for 2nd, all three get 2nd place's ${pointsFor(comp.points, 2)} points, and the next player is 5th.`;
+
+export const RULE_TOKENS = {
+  points_list: { tag: 'span', text: pointsListText },
+  first_points: { tag: 'span', text: comp => String(pointsFor(comp.points, 1)) },
+  tie_example: { tag: 'span', text: tieExampleText },
+  points_table: { tag: 'div', html: pointsTableHtml },
+};

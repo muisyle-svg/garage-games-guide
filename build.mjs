@@ -10,6 +10,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
+import { RULE_TOKENS, defaultCompetition } from './src/deca-app/scoring.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const CONTENT = path.join(ROOT, 'content');
@@ -372,7 +373,7 @@ function homePage(Y) {
   const { site, events } = Y;
   const root = '../', yb = './';
   const facts = (site.facts || []).map(f => `<li>${esc(f)}</li>`).join('');
-  const steps = (site.steps || []).map(st => `<li><span>${mdInline(st)}</span></li>`).join("");
+  const steps = (site.steps || []).map(st => `<li><span>${decaRules(Y, mdInline(st))}</span></li>`).join("");
   const body = `
 <section class="hero">
   <h1>${esc(site.title)}</h1>
@@ -392,7 +393,7 @@ function homePage(Y) {
     ${events.map(e => card(e, yb)).join('\n')}
   </ul>` : `<p class="empty-note">${esc(site.events_note || 'The events will be announced soon.')}</p>`}
 </section>`;
-  return layout({ Y, root, yb, kind: 'home', title: '', body });
+  return layout({ Y, root, yb, kind: 'home', title: '', body, ...decaLive(Y) });
 }
 
 function eventPage(Y, e, prev, next) {
@@ -469,6 +470,20 @@ const lineup = (events, base, current) => `<ol class="lineup">${events.map(e => 
 </li>`).join('\n')}</ol>`;
 
 
+// DECA³THLON rules text that follows the scorekeeper's settings: {{points_list}} and friends in
+// site.md become the default text here, marked so deca-app/rules-live.js can update them live.
+function decaRules(Y, html) {
+  if (!Y.deca) return html;
+  const comp = defaultCompetition();
+  return html.replace(/(<p>\s*)?\{\{(\w+)\}\}(\s*<\/p>)?/g, (m, open, key, close) => {
+    const t = RULE_TOKENS[key];
+    if (!t) return m;
+    if (t.html) return `<div data-deca-rule="${key}">${t.html(comp)}</div>`;
+    return `${open || ''}<span data-deca-rule="${key}">${esc(t.text(comp))}</span>${close || ''}`;
+  });
+}
+const decaLive = Y => Y.deca ? { modules: ['deca-app/rules-live.js'], head: `<meta name="deca-edition" content="${esc(Y.year)}">\n` } : {};
+
 function guidelinesPage(Y) {
   const root = '../../', yb = '../';
   const body = `
@@ -478,11 +493,11 @@ function guidelinesPage(Y) {
     <button type="button" class="link-button" data-toggle-all>Collapse all</button>
   </div>
   ${[
-    ...Y.siteSections.map(s => box(slugify(s.heading), s.heading, siteImages(md(s.md), yb, Y.imageVersions))),
+    ...Y.siteSections.map(s => box(slugify(s.heading), s.heading, decaRules(Y, siteImages(md(s.md), yb, Y.imageVersions)))),
     ...(Y.events.length ? [box('event-list', 'Event list', lineup(Y.events, yb))] : []),
   ].join('\n')}
 </article>`;
-  return layout({ Y, root, yb, kind: 'guidelines', title: 'How it works', body });
+  return layout({ Y, root, yb, kind: 'guidelines', title: 'How it works', body, ...decaLive(Y) });
 }
 
 // Standings, filled in by scoreboard.js from the year's scores.json (uploaded by the scorekeeper
