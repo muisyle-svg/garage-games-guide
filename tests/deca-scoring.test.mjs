@@ -22,18 +22,18 @@ test('lower is better when the event says so', () => {
   assert.deepEqual(rankEvent(c, 'e0').map(r => r.id), ['c1', 'c0', 'c2']);
 });
 
-test('ties share the average of the places they cover, next place is skipped', () => {
+test('tied players all get the points of the highest place they tied for; next place is skipped', () => {
   // Alex's example: one got 8, three got 7.
   const c = comp(5, 1, { scores: { e0: { c0: 8, c1: 7, c2: 7, c3: 7, c4: 2 } } });
   const r = rankEvent(c, 'e0');
   assert.deepEqual(r.map(x => [x.id, x.place, x.tied, x.points]), [
-    ['c0', 1, false, 15], ['c1', 2, true, 10], ['c2', 2, true, 10], ['c3', 2, true, 10], ['c4', 5, false, 6],
+    ['c0', 1, false, 15], ['c1', 2, true, 12], ['c2', 2, true, 12], ['c3', 2, true, 12], ['c4', 5, false, 6],
   ]);
 });
 
-test('a two-way tie can give half points', () => {
+test('a tie for 1st gives both winners 1st-place points', () => {
   const c = comp(3, 1, { scores: { e0: { c0: 5, c1: 5, c2: 1 } }, points: [15, 12, 10] });
-  assert.deepEqual(rankEvent(c, 'e0').map(x => x.points), [13.5, 13.5, 10]);
+  assert.deepEqual(rankEvent(c, 'e0').map(x => [x.place, x.points]), [[1, 15], [1, 15], [3, 10]]);
 });
 
 test('missing scores are left out and places past the table score 0', () => {

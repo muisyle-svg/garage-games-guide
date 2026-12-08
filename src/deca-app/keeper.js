@@ -176,7 +176,7 @@ function setupView() {
 </section>
 <section class="setup-block">
   <h2>Points per place</h2>
-  <p class="sb-help">Tied players share the points of the places they cover.</p>
+  <p class="sb-help">Tied players each get the points of the highest place they tied for.</p>
   <label class="select">Preset <select data-preset>
     ${POINT_PRESETS.map(p => `<option value="${p.id}"${p.id === preset ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}
     <option value="custom"${preset === 'custom' ? ' selected' : ''}>Custom</option>

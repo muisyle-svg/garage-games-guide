@@ -11,8 +11,8 @@
 //   }
 //
 // Only placement counts: the raw score just decides the order within an event. Tied competitors
-// share the places they cover and split those places' points evenly (two tied for 2nd with
-// 12 and 10 points each get 11, and the next competitor is 4th).
+// each get the full points of the highest place they tied for (two tied for 2nd both get 2nd
+// place's 12), and the places they cover are used up (the next competitor is 4th).
 
 export const POINT_PRESETS = [
   { id: 'default', label: '15 · 12 · 10 · 8 · 6 · 5 · 4 · 3 · 2 · 1', points: [15, 12, 10, 8, 6, 5, 4, 3, 2, 1] },
@@ -57,10 +57,8 @@ export function rankEvent(comp, eventId) {
   for (let i = 0; i < rows.length;) {
     let j = i;
     while (j + 1 < rows.length && rows[j + 1].score === rows[i].score) j++;
-    let sum = 0;
-    for (let p = i + 1; p <= j + 1; p++) sum += pointsFor(comp.points, p);
-    const share = round(sum / (j - i + 1));
-    for (let k = i; k <= j; k++) out.push({ ...rows[k], place: i + 1, tied: j > i, points: share });
+    const points = pointsFor(comp.points, i + 1);
+    for (let k = i; k <= j; k++) out.push({ ...rows[k], place: i + 1, tied: j > i, points });
     i = j + 1;
   }
   return out;

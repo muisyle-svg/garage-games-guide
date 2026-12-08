@@ -45,7 +45,7 @@ While its `site.md` has `coming_soon: true`, its home page is the landing page: 
 - **Sign up** (`/deca-2027/signup/`, with `signup: true`): name, email or phone and a note. Only the scorekeeper can read sign-ups.
 - **Scorekeeper** (`/deca-2027/scorekeeper/`, linked at the bottom of every page): opens with the scorekeeper password. Scores (in running order, saved as you go, works offline), Standings, Setup (players, random running order draw, points per place) and Sign-ups (add a sign-up as a player).
 
-Scoring rules are in `src/deca-app/scoring.js` (tested by `npm test`): only placement counts, ties share the points of the places they cover, overall ties go to most wins, then most 2nd places, and so on. Running order: game 1 is drawn at random, then everyone moves up one spot per game.
+Scoring rules are in `src/deca-app/scoring.js` (tested by `npm test`): only placement counts, tied players each get the points of the highest place they tied for (the next player skips the places they cover), overall ties go to most wins, then most 2nd places, and so on. Running order: game 1 is drawn at random, then everyone moves up one spot per game.
 
 The data lives in Firebase (free Spark plan): `src/deca-app/firebase-config.js` holds the project's config and `firebase/firestore.rules` the access rules. Until the config is filled in, the pages run in preview mode and keep everything in the browser.
 

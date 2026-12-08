@@ -582,7 +582,7 @@ function decaStandingsPage(Y) {
   <p class="deca-status" data-status aria-live="polite">Loading standings…</p>
   <section aria-labelledby="overall-h">
     <h2 id="overall-h">Overall</h2>
-    <p class="sb-help">Only placement counts: each game awards points by finishing place, and ties share the points of the places they cover. Level on points? Most game wins, then most 2nd places, and so on.</p>
+    <p class="sb-help">Only placement counts: each game awards points by finishing place, and tied players each get the points of the highest place they tied for. Level on points? Most game wins, then most 2nd places, and so on.</p>
     <div data-overall></div>
   </section>
   <section aria-labelledby="next-h" data-next-wrap hidden>
